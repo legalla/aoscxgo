@@ -38,6 +38,9 @@ const (
 	// attrIntMap is a map[string]int that is sent as it is, for the groups of
 	// settings like the timers.
 	attrIntMap
+	// attrReferenceList is a []string of names of existing objects, sent as a
+	// list of URIs and reported by the switch as a map from the name to the URI.
+	attrReferenceList
 )
 
 type attributeSpec struct {
@@ -84,7 +87,7 @@ func validateSettings(specs attributeSpecs, settings map[string]interface{}, ope
 			_, valid = value.(bool)
 		case attrIntList:
 			_, valid = value.([]int)
-		case attrStringList, attrReferenceOrdered, attrOrderedList:
+		case attrStringList, attrReferenceOrdered, attrOrderedList, attrReferenceList:
 			_, valid = value.([]string)
 		case attrReferenceMap, attrIntMap:
 			_, valid = value.(map[string]int)
@@ -132,6 +135,12 @@ func settingsBody(c *Client, specs attributeSpecs, settings map[string]interface
 					items[strconv.Itoa(index+spec.firstIndex)] = name
 				}
 				value = items
+			} else if spec.kind == attrReferenceList {
+				uris := []string{}
+				for _, name := range typed {
+					uris = append(uris, referenceURI(c, spec.collection, name))
+				}
+				value = uris
 			}
 		}
 		body[key] = value
@@ -233,6 +242,15 @@ func readSettings(specs attributeSpecs, body map[string]interface{}) map[string]
 					}
 				}
 			}
+			settings[key] = names
+		case attrReferenceList:
+			names := []string{}
+			if refs, ok := value.(map[string]interface{}); ok {
+				for name := range refs {
+					names = append(names, name)
+				}
+			}
+			sort.Strings(names)
 			settings[key] = names
 		}
 	}
